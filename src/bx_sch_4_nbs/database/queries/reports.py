@@ -7,7 +7,7 @@ from sqlmodel import Session, col, select
 from bx_sch_4_nbs.config import settings
 from bx_sch_4_nbs.database.models import Appointment
 from bx_sch_4_nbs.database.queries.expenses import list_expenses
-from bx_sch_4_nbs.database.queries.schedule import duration_minutes
+from bx_sch_4_nbs.database.queries.schedule import duration_minutes, gives_deposit_back
 from bx_sch_4_nbs.database.types import AppointmentStatus, CancellationReason, ExpenseCategory, Service, TradeItem
 from bx_sch_4_nbs.helpers.common import to_studio_time, to_utc
 
@@ -167,7 +167,12 @@ def keeps_deposit(appointment: Appointment) -> bool:
         return False
     if appointment.status == AppointmentStatus.NO_SHOW:
         return True
-    return appointment.status == AppointmentStatus.CANCELLED and appointment.cancellation_reason in KEPT_DEPOSIT_REASONS
+    return (
+        appointment.status == AppointmentStatus.CANCELLED
+        and appointment.cancellation_reason in KEPT_DEPOSIT_REASONS
+        # A late cancellation the studio allowed gives the deposit back.
+        and not gives_deposit_back(appointment)
+    )
 
 
 def month_bookings(session: Session, year: int, month: int) -> tuple[int, int]:

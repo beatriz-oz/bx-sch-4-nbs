@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import case, func, or_
+from sqlalchemy import and_, case, func, or_
 from sqlmodel import Session, col, select
 
 from bx_sch_4_nbs.config import settings
@@ -380,6 +380,30 @@ def mark_deposit_refunded(session: Session, appointment_id: int, now: datetime) 
     return appointment, user
 
 
+def set_late_cancellation_refund(session: Session, appointment_id: int, allowed: bool) -> tuple[Appointment, User]:
+    """
+    The client told the studio she cannot come: she can then cancel on the site, even less than
+    48h before, and get the deposit back. Only while the appointment is still to come.
+    """
+    appointment = session.get(Appointment, appointment_id)
+    if not appointment:
+        raise ResourceDoesNotExistError("The appointment does not exist")
+
+    user = session.get(User, appointment.user_id)
+    if not user:
+        raise ResourceDoesNotExistError("The user does not exist")
+
+    if appointment.status not in schedule.ACTIVE_STATUSES:
+        raise AppointmentNotActiveError(
+            f"Only upcoming appointments can change this, the current status is: {appointment.status.value}"
+        )
+
+    appointment.late_cancellation_refund = allowed
+    session.add(appointment)
+    session.flush()
+    return appointment, user
+
+
 def pending_deposits(session: Session, now: datetime) -> list[tuple[Appointment, User]]:
     """Upcoming appointments still waiting for the deposit (studio-only services never need one)."""
     return list(
@@ -405,7 +429,14 @@ def refunds_due(session: Session) -> list[tuple[Appointment, User]]:
             .where(
                 Appointment.status == AppointmentStatus.CANCELLED,
                 col(Appointment.deposit_paid_at).is_not(None),
-                col(Appointment.cancellation_reason).in_(schedule.REFUNDABLE_REASONS),
+                # The same rule as schedule.gives_deposit_back, in SQL.
+                or_(
+                    col(Appointment.cancellation_reason).in_(schedule.REFUNDABLE_REASONS),
+                    and_(
+                        Appointment.cancellation_reason == CancellationReason.CLIENT_LATE,
+                        col(Appointment.late_cancellation_refund).is_(True),
+                    ),
+                ),
                 col(Appointment.deposit_refunded_at).is_(None),
             )
             .order_by(col(Appointment.cancelled_at))
