@@ -52,6 +52,7 @@ from bx_sch_4_nbs.routers.schemas.admin import (
     FinalPriceDetails,
     FinalPriceEstimate,
     InstagramChange,
+    LateCancellationRefund,
     MonthReportResult,
     NewPolicy,
     NewPreApprovedInstagram,
@@ -753,6 +754,24 @@ def mark_deposit_refunded(session: DatabaseSession, appointment_id: int) -> Admi
     now = utc_now()
     appointment, user = admin.mark_deposit_refunded(session, appointment_id, now)
     return AdminAppointmentResponse(status="OK", detail=AdminAppointmentResult.from_row(appointment, user, now))
+
+
+@router.put(
+    "/appointments/{appointment_id}/late-cancellation-refund",
+    description=(
+        "Allows (or takes back) a late cancellation with the deposit back: the client can then cancel "
+        "on the site even less than 48h before, without losing the deposit"
+    ),
+    responses={
+        status.HTTP_404_NOT_FOUND: {"description": "Appointment does not exist"},
+        status.HTTP_409_CONFLICT: {"description": "Appointment is no longer active"},
+    },
+)
+def set_late_cancellation_refund(
+    session: DatabaseSession, appointment_id: int, data: LateCancellationRefund
+) -> AdminAppointmentResponse:
+    appointment, user = admin.set_late_cancellation_refund(session, appointment_id, data.allowed)
+    return AdminAppointmentResponse(status="OK", detail=AdminAppointmentResult.from_row(appointment, user, utc_now()))
 
 
 @router.get(

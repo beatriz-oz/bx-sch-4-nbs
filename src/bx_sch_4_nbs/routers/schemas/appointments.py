@@ -104,6 +104,8 @@ class AppointmentResult(BaseModel):
     cancelled_at: StudioDatetime | None
     cancelled_by: int | None
     cancellation_reason: CancellationReason | None
+    # The studio allowed it: she can cancel even less than 48h before and get the deposit back.
+    late_cancellation_refund: bool
 
     @computed_field
     @property

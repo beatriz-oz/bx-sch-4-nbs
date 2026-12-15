@@ -103,6 +103,8 @@ class AdminAppointmentResult(BaseModel):
     attendance_confirmed: bool
     deposit_overdue: bool
     refund_due: bool
+    # The studio allowed a late cancellation with the deposit back (the client had told her).
+    late_cancellation_refund: bool
 
     @classmethod
     def from_row(cls, appointment: Appointment, user: User, now: datetime) -> AdminAppointmentResult:
@@ -149,7 +151,12 @@ class AdminAppointmentResult(BaseModel):
             attendance_confirmed=attendance_confirmed,
             deposit_overdue=deposit_overdue,
             refund_due=refund_due,
+            late_cancellation_refund=appointment.late_cancellation_refund,
         )
+
+
+class LateCancellationRefund(BaseModel):
+    allowed: bool
 
 
 class StudioCancellation(BaseModel):

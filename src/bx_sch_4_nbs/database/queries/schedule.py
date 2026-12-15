@@ -112,11 +112,21 @@ def is_deposit_required(service: Service) -> bool:
     return service not in STUDIO_ONLY_SERVICES
 
 
+def gives_deposit_back(appointment: Appointment) -> bool:
+    """
+    Whether the way it was cancelled gives the deposit back: early, by the studio, or late
+    when the studio had allowed it (late_cancellation_refund).
+    """
+    if appointment.cancellation_reason in REFUNDABLE_REASONS:
+        return True
+    return appointment.cancellation_reason == CancellationReason.CLIENT_LATE and appointment.late_cancellation_refund
+
+
 def is_refund_due(appointment: Appointment) -> bool:
     """The deposit was paid, the cancellation gives it back, and the studio has not done it yet."""
     return (
         appointment.deposit_paid_at is not None
-        and appointment.cancellation_reason in REFUNDABLE_REASONS
+        and gives_deposit_back(appointment)
         and appointment.deposit_refunded_at is None
     )
 
@@ -137,7 +147,9 @@ def cancel_appointment(session: Session, appointment_id: int, user_id: int, acce
     is_early = is_change_window_open(appointment.scheduled_at, now)
     reason = CancellationReason.CLIENT_EARLY if is_early else CancellationReason.CLIENT_LATE
 
-    if reason == CancellationReason.CLIENT_LATE and not accept_deposit_loss:
+    # Late, but the studio allowed it (the client had told her): the deposit is given back, nothing to accept.
+    loses_deposit = reason == CancellationReason.CLIENT_LATE and not appointment.late_cancellation_refund
+    if loses_deposit and not accept_deposit_loss:
         raise CancellationNotAllowedError(
             f"Cancelling less than {settings.free_cancellation_hours} hours before the appointment means "
             "the deposit will not be refunded. Send accept_deposit_loss: true to confirm."

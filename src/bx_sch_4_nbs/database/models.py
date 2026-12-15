@@ -160,6 +160,11 @@ class Appointment(SQLModel, table=True):
     deposit_refunded_at: datetime | None = Field(
         default=None, description="When the studio gave the deposit back", nullable=True
     )
+    late_cancellation_refund: bool = Field(
+        default=False,
+        description="The studio allowed it: the client can cancel even less than 48h before and get the deposit back",
+        nullable=False,
+    )
     attendance_confirmed_at: datetime | None = Field(default=None, nullable=True)
     reminder_sent_at: datetime | None = Field(default=None, nullable=True)
     cancelled_at: datetime | None = Field(default=None, nullable=True)
