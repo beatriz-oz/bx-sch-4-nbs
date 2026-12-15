@@ -347,8 +347,10 @@ class PeriodSummary(BaseModel):
     average_per_day: Decimal | None
     cost_per_client: Decimal | None
     profit_per_client: Decimal | None
-    # The agenda, done or not: clients booked (not cancelled, not no-shows) and deposits in hand.
+    # The agenda, done or not: clients booked (not cancelled, not no-shows), the ones with an
+    # appointment still to complete, and the deposits paid for the appointments still to complete.
     booked_clients: int
+    clients_to_complete: int
     booked_appointments: int
     deposits_received: int
     deposits_received_amount: Decimal

@@ -57,7 +57,8 @@ def get_current_user(
         raise CREDENTIALS_EXCEPTION from error
 
     user = session.get(User, user_id)
-    if user is None:
+    # A deleted account (GDPR) logs out everywhere, whatever the token.
+    if user is None or user.deleted_at is not None:
         raise CREDENTIALS_EXCEPTION
 
     # A new password logs out every session opened before it (e.g. a stolen phone, a shared computer).

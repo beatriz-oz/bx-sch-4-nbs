@@ -134,9 +134,14 @@ check(
     march.get("booked_value"),
 )
 check(
-    "sinais em maos: falta + cancelamento tardio + confirmada (o cedo e devido, o devolvido nao conta)",
-    march.get("deposits_received") == 3 and Decimal(str(march.get("deposits_received_amount"))) == Decimal(30),
+    "sinais recebidos: so das marcacoes por concluir (a confirmada; faltas, canceladas e concluidas nao)",
+    march.get("deposits_received") == 1 and Decimal(str(march.get("deposits_received_amount"))) == Decimal(10),
     march,
+)
+check(
+    "clientes por concluir: 1 (a agendada e a confirmada sao da mesma cliente)",
+    march.get("clients_to_complete") == 1,
+    march.get("clients_to_complete"),
 )
 by_service = {row["service"]: row for row in march.get("by_service", [])}
 check(
