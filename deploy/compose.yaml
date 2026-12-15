@@ -5,7 +5,12 @@ name: nailsbyscooby
 
 services:
   web:
-    build: ../../bx-sch-4-nbs-front
+    build:
+      context: ../../bx-sch-4-nbs-front
+      # Written into the legal pages when the site is built: after a change, up -d --build web.
+      args:
+        LEGAL_CONTROLLER_NAME: ${LEGAL_CONTROLLER_NAME:-}
+        LEGAL_NIF: ${LEGAL_NIF:-}
     restart: unless-stopped
     ports:
       - "${HTTP_PORT:-80}:80"
