@@ -7,12 +7,15 @@ from sqlmodel import Session, col, select
 from bx_sch_4_nbs.config import settings
 from bx_sch_4_nbs.database.models import Appointment
 from bx_sch_4_nbs.database.queries.expenses import list_expenses
-from bx_sch_4_nbs.database.queries.schedule import duration_minutes, is_refund_due
+from bx_sch_4_nbs.database.queries.schedule import duration_minutes
 from bx_sch_4_nbs.database.types import AppointmentStatus, CancellationReason, ExpenseCategory, Service, TradeItem
 from bx_sch_4_nbs.helpers.common import to_studio_time, to_utc
 
 # What is booked for the month: everything except cancellations and no-shows.
 BOOKED_STATUSES = (AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED, AppointmentStatus.COMPLETED)
+
+# Booked and not done yet (a past one still counts until it is completed or marked a no-show).
+PENDING_STATUSES = (AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED)
 
 # Cancellations where the studio keeps the deposit (as the policies say).
 KEPT_DEPOSIT_REASONS = (CancellationReason.CLIENT_LATE, CancellationReason.NOT_CONFIRMED)
@@ -54,9 +57,10 @@ class PeriodReport:
     # That is also why the year cannot just add up its months: it joins the sets.
     client_ids: set[int] = field(default_factory=set)
     days: set[date] = field(default_factory=set)
-    # The month's agenda, done or not: who is booked, and the deposits already in hand
-    # (paid and not given back, nor owed back after an early cancellation).
+    # The month's agenda, done or not: who is booked, who still has an appointment to complete,
+    # and the deposits paid for the appointments still to complete (paid and not given back).
     booked_client_ids: set[int] = field(default_factory=set)
+    pending_client_ids: set[int] = field(default_factory=set)
     booked_appointments: int = 0
     deposits_received: int = 0
     # What the booked appointments are worth together, the deposit included (the price already counts it):
@@ -66,6 +70,10 @@ class PeriodReport:
     @property
     def booked_clients(self) -> int:
         return len(self.booked_client_ids)
+
+    @property
+    def clients_to_complete(self) -> int:
+        return len(self.pending_client_ids)
 
     @property
     def deposits_received_amount(self) -> Decimal:
@@ -144,6 +152,7 @@ def whole_year(months: list[MonthReport]) -> PeriodReport:
         year.client_ids |= month.client_ids
         year.days |= month.days
         year.booked_client_ids |= month.booked_client_ids
+        year.pending_client_ids |= month.pending_client_ids
         year.booked_appointments += month.booked_appointments
         year.booked_value += month.booked_value
         year.deposits_received += month.deposits_received
@@ -228,12 +237,10 @@ def year_report(session: Session, year: int) -> list[MonthReport]:
             report.booked_value += (
                 appointment.final_price if appointment.final_price is not None else appointment.estimated_price
             )
-        if (
-            appointment.deposit_paid_at is not None
-            and appointment.deposit_refunded_at is None
-            and not is_refund_due(appointment)
-        ):
-            report.deposits_received += 1
+        if appointment.status in PENDING_STATUSES:
+            report.pending_client_ids.add(appointment.user_id)
+            if appointment.deposit_paid_at is not None and appointment.deposit_refunded_at is None:
+                report.deposits_received += 1
 
     # Expenses already have a Lisbon date: no conversion needed.
     for expense in list_expenses(session, date(year, 1, 1), date(year, 12, 31)):

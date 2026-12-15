@@ -6,6 +6,7 @@ readme = "README.md"
 authors = [
     { name = "beatriz-oz"}
 ]
+license = "LicenseRef-Proprietary"
 requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.19.1",

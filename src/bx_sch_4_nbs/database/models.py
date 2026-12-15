@@ -99,11 +99,19 @@ class User(SQLModel, table=True):
     )
     studio_notes: str | None = Field(
         default=None,
-        description="The studio's private notes about the client (preferences, allergies...); never shown to her",
+        description="The studio's private notes about the client (preferences...); never shown to her",
         sa_column=Column(Text, nullable=True),
     )
     approved_at: datetime | None = Field(
         description="When the studio allowed this client to come back (create a password); empty = not allowed",
+        default=None,
+        nullable=True,
+    )
+    deleted_at: datetime | None = Field(
+        description=(
+            "When the account was deleted (by her, or after 2 years without appointments): her personal data is "
+            "gone, and only her past appointments stay, without her name, for the studio's accounts"
+        ),
         default=None,
         nullable=True,
     )

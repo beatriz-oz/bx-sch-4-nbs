@@ -882,6 +882,7 @@ def period_summary(report: reports.PeriodReport) -> dict[str, Any]:
         cost_per_client=report.cost_per_client,
         profit_per_client=report.profit_per_client,
         booked_clients=report.booked_clients,
+        clients_to_complete=report.clients_to_complete,
         booked_appointments=report.booked_appointments,
         deposits_received=report.deposits_received,
         deposits_received_amount=report.deposits_received_amount,

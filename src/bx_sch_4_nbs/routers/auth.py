@@ -3,10 +3,10 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 from bx_sch_4_nbs.database.exceptions import InvalidVerificationCodeError
 from bx_sch_4_nbs.database.helpers import DatabaseSession
 from bx_sch_4_nbs.database.models import User
-from bx_sch_4_nbs.database.queries import approved_list, users, verification_codes
+from bx_sch_4_nbs.database.queries import approved_list, privacy, users, verification_codes
 from bx_sch_4_nbs.database.types import UserRole, VerificationPurpose
 from bx_sch_4_nbs.helpers.authentication import CurrentUser, create_access_token
-from bx_sch_4_nbs.helpers.common import mask_email, mask_phone
+from bx_sch_4_nbs.helpers.common import mask_email, mask_phone, utc_now
 from bx_sch_4_nbs.helpers.email import (
     send_email_change_code,
     send_email_changed,
@@ -446,3 +446,17 @@ def update_me(session: DatabaseSession, user: CurrentUser, data: ProfileUpdate) 
     if data.wants_agenda_emails is not None:
         users.set_agenda_emails(session, user, data.wants_agenda_emails)
     return UserResponse(status="OK", detail=user_result(user))
+
+
+@router.delete(
+    "/me",
+    description=(
+        "Delete your account (GDPR right to erasure). Your name, contacts, Instagram, password and notes are "
+        "removed at once and every session is logged out. Past appointments stay without your name, for the "
+        "studio's accounts. Clients only; not while an appointment is coming up"
+    ),
+    responses={status.HTTP_409_CONFLICT: {"description": "An appointment is coming up, or this is the studio"}},
+)
+def delete_me(session: DatabaseSession, user: CurrentUser) -> MessageResponse:
+    privacy.delete_own_account(session, user, utc_now())
+    return MessageResponse(status="OK", detail="Account deleted")

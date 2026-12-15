@@ -5,6 +5,7 @@ from sqlmodel import Session
 
 from bx_sch_4_nbs.database.helpers import engine
 from bx_sch_4_nbs.database.models import User
+from bx_sch_4_nbs.database.queries.privacy import apply_retention
 from bx_sch_4_nbs.database.queries.schedule import (
     appointments_needing_reminder,
     mark_reminder_sent,
@@ -50,6 +51,11 @@ def main() -> None:
     with engine.connect() as connection:
         session = Session(bind=connection)
         reminders = process_reminders(session, now)
+        # Once a day (the 03:00 UTC run): accounts and records past the periods of the privacy policy.
+        if now.hour == 3 and now.minute < 30:
+            accounts, records = apply_retention(session, now)
+            session.commit()
+            logger.info("Retention: %d account(s) deleted, %d old appointment record(s) deleted", accounts, records)
 
     logger.info("Done. Reminders sent: %d", reminders)
 
