@@ -79,6 +79,8 @@ docker compose exec api python -m bx_sch_4_nbs.scripts.seed_demo    # demo data 
 gunzip -c backups/<file>.sql.gz | docker compose exec -T db sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"'
 ```
 
+**Legal details:** `LEGAL_CONTROLLER_NAME` and `LEGAL_NIF` in `.env` (shown on the Privacy and Terms pages), then `docker compose up -d --build web`.
+
 **Emails (Brevo):** the `SMTP_*` and `EMAIL_FROM` lines in `.env`, then `docker compose up -d`. Brevo must allow the server's IP.
 
 ## Try it on a computer

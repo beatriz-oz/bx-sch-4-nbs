@@ -433,7 +433,7 @@ def refunds_due(session: Session) -> list[tuple[Appointment, User]]:
                 or_(
                     col(Appointment.cancellation_reason).in_(schedule.REFUNDABLE_REASONS),
                     and_(
-                        Appointment.cancellation_reason == CancellationReason.CLIENT_LATE,
+                        col(Appointment.cancellation_reason) == CancellationReason.CLIENT_LATE,
                         col(Appointment.late_cancellation_refund).is_(True),
                     ),
                 ),

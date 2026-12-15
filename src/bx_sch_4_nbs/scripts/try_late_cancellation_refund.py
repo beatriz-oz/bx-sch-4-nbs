@@ -12,6 +12,7 @@ from sqlmodel import Session, select
 from bx_sch_4_nbs.database.helpers import engine, get_session
 from bx_sch_4_nbs.database.models import Appointment, Policy, User
 from bx_sch_4_nbs.database.queries import admin as admin_queries
+from bx_sch_4_nbs.database.queries import changes
 from bx_sch_4_nbs.database.queries.reports import keeps_deposit
 from bx_sch_4_nbs.database.types import AppointmentStatus, CancellationReason, Service, UserRole
 from bx_sch_4_nbs.helpers.authentication import create_access_token
@@ -61,6 +62,8 @@ ADMIN = {"Authorization": f"Bearer {create_access_token(admin)}"}
 RITA = {"Authorization": f"Bearer {create_access_token(rita)}"}
 RITA_ID, POLICY_ID = rita.id, policy.id
 now = utc_now()
+# Saved now: an answer with an error (409) rolls back whatever was not committed yet.
+session.commit()
 
 
 def make(hours: float, deposit_paid: bool = True) -> int:
@@ -77,7 +80,9 @@ def make(hours: float, deposit_paid: bool = True) -> int:
     session.add(appointment)
     session.flush()
     assert appointment.id is not None
-    return appointment.id
+    appointment_id = appointment.id
+    session.commit()
+    return appointment_id
 
 
 def allow(appointment_id: int, allowed: bool, headers: dict[str, str] = ADMIN):
@@ -165,6 +170,15 @@ check(
 )
 response = cancel(taken_back)
 check("permissao retirada: volta a pedir accept_deposit_loss (409)", response.status_code == 409, response.json())
+
+# --- the permission belongs to the appointment: it stays when the date changes ---
+moved = make(hours=10)
+allow(moved, True)
+appointment = session.get(Appointment, moved)
+assert appointment is not None
+changes.move_appointment(session, appointment, now + timedelta(days=700), attendance_confirmed_at=None)
+session.commit()
+check("mudar a data: a permissao continua ligada", appointment.late_cancellation_refund is True)
 
 # --- without a paid deposit: cancels, nothing to refund ---
 unpaid = make(hours=10, deposit_paid=False)
