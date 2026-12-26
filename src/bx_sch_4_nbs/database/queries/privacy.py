@@ -19,10 +19,12 @@ from bx_sch_4_nbs.database.models import (
     Appointment,
     BookedSlot,
     PreApprovedInstagram,
+    RemovalRequest,
     User,
     UserProfile,
     VerificationCode,
 )
+from bx_sch_4_nbs.database.queries.removal_requests import get_pending_request
 from bx_sch_4_nbs.database.types import AppointmentStatus, UserRole
 
 # The privacy policy promises these periods: change both together.
@@ -78,6 +80,7 @@ def erase_client(session: Session, user: User, now: datetime) -> None:
         session.exec(delete(PreApprovedInstagram).where(col(PreApprovedInstagram.instagram) == user.instagram))
     session.exec(delete(UserProfile).where(col(UserProfile.user_id) == user.id))
     session.exec(delete(VerificationCode).where(col(VerificationCode.user_id) == user.id))
+    session.exec(delete(RemovalRequest).where(col(RemovalRequest.user_id) == user.id))
 
     appointments = session.exec(select(Appointment).where(Appointment.user_id == user.id)).all()
     if not appointments:
@@ -116,7 +119,7 @@ def apply_retention(session: Session, now: datetime) -> tuple[int, int]:
     Run once a day by the scheduler. Returns (accounts deleted, appointment records deleted).
 
     1. Clients whose last appointment (or, without any, the account's creation) was over 2 years ago,
-       and who have nothing coming up, are erased.
+       and who have nothing coming up nor a removal request waiting, are erased.
     2. Appointments over 10 years old are deleted; an anonymous account left without any goes too.
     """
     inactive_since = years_before(now, INACTIVE_ACCOUNT_YEARS)
@@ -133,7 +136,11 @@ def apply_retention(session: Session, now: datetime) -> tuple[int, int]:
     accounts = 0
     for user, last_at in candidates:
         last_seen = last_at or user.created_at
-        if last_seen is not None and last_seen < inactive_since and not has_upcoming_appointments(session, user, now):
+        if last_seen is None or last_seen >= inactive_since or user.id is None:
+            continue
+        # A former client who has just asked for a removal is back: she has no appointment yet.
+        is_back = has_upcoming_appointments(session, user, now) or get_pending_request(session, user.id) is not None
+        if not is_back:
             erase_client(session, user, now)
             accounts += 1
 

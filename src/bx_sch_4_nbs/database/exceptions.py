@@ -40,3 +40,7 @@ class AppointmentTooEarlyError(Exception):
 
 class AppointmentChangeNotAllowedError(Exception):
     pass
+
+
+class RemovalRequestNotPendingError(Exception):
+    pass

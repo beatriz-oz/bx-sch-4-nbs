@@ -247,6 +247,23 @@ def send_new_appointment_notification(
     )
 
 
+def send_removal_request_notification(
+    to: str, client_instagram: str | None, client_name: str, notes: str | None
+) -> None:
+    instagram_label = f"@{client_instagram}" if client_instagram else "no Instagram"
+    written = f"Message from the client:\n{notes}\n\n" if notes else ""
+    send_email(
+        to=to,
+        subject=f"New removal request: {client_name}",
+        body=(
+            f"{instagram_label} - {client_name} asked for a removal.\n\n"
+            f"{written}"
+            "Agree the day and time with the client on Instagram, then set them here:\n"
+            f"{settings.frontend_url}/admin/removals"
+        ),
+    )
+
+
 def send_cancelled_appointment_notification(
     to: str,
     client_instagram: str | None,

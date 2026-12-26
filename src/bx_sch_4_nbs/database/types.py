@@ -26,6 +26,10 @@ class TradeItem(str, Enum):
 # A trade (TRADING) is one of them, at no price at all.
 STUDIO_ONLY_SERVICES = (Service.OTHER, Service.PRESS_ON, Service.TRADING)
 
+# The day and time are set by the studio, never by the client on the site. A removal is one of them, but it
+# still has a table price and a deposit: the client sends a removal request, and they agree the time.
+STUDIO_SCHEDULED_SERVICES = (*STUDIO_ONLY_SERVICES, Service.REMOVAL)
+
 
 class NailSize(str, Enum):
     SMALL = "S"
@@ -68,6 +72,12 @@ class CancellationReason(str, Enum):
     # appointments already cancelled this way, which reports and exports still read.
     NOT_CONFIRMED = "Attendance not confirmed in time"
     BY_STUDIO = "Cancelled by the studio"
+
+
+class RemovalRequestStatus(str, Enum):
+    PENDING = "Pending"
+    SCHEDULED = "Scheduled"
+    DISMISSED = "Dismissed"
 
 
 class ExpenseCategory(str, Enum):

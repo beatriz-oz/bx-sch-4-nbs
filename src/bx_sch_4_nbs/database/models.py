@@ -11,6 +11,7 @@ from bx_sch_4_nbs.database.types import (
     ExpenseCategory,
     NailArtLevel,
     NailSize,
+    RemovalRequestStatus,
     Service,
     TradeItem,
     UserRole,
@@ -164,6 +165,7 @@ class Appointment(SQLModel, table=True):
         default=False,
         description="The studio allowed it: the client can cancel even less than 48h before and get the deposit back",
         nullable=False,
+        sa_column_kwargs={"server_default": "0"},
     )
     attendance_confirmed_at: datetime | None = Field(default=None, nullable=True)
     reminder_sent_at: datetime | None = Field(default=None, nullable=True)
@@ -187,6 +189,28 @@ class Appointment(SQLModel, table=True):
             onupdate=func.current_timestamp(),
         ),
     )
+
+
+class RemovalRequest(SQLModel, table=True):
+    """A client asked for a removal. The studio agrees the time with her on Instagram and books it."""
+
+    __tablename__ = "removal_requests"
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(foreign_key="users.id", nullable=False, ondelete="CASCADE")
+    status: RemovalRequestStatus = Field(default=RemovalRequestStatus.PENDING, nullable=False, index=True)
+    notes: str | None = Field(
+        default=None, description="What the client wrote (optional)", sa_column=Column(Text, nullable=True)
+    )
+    appointment_id: int | None = Field(
+        foreign_key="appointments.id",
+        default=None,
+        description="The removal the studio booked for this request",
+        nullable=True,
+        ondelete="CASCADE",
+    )
+    created_at: datetime = Field(description="When the client asked, in UTC", nullable=False)
+    closed_at: datetime | None = Field(default=None, description="When it was booked or dismissed", nullable=True)
 
 
 class UserProfile(SQLModel, table=True):
@@ -331,6 +355,7 @@ class Expense(SQLModel, table=True):
     description: str = Field(max_length=200, nullable=False)
     category: ExpenseCategory = Field(nullable=False)
     amount: Decimal = Field(sa_column=Column(Numeric(10, 2), nullable=False))
+    notes: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
     created_at: datetime | None = Field(
         default=None,
         sa_column=Column(DateTime, nullable=False, server_default=func.current_timestamp()),

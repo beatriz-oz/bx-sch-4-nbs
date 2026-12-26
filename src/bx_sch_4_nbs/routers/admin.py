@@ -16,6 +16,7 @@ from bx_sch_4_nbs.database.queries import (
     policies,
     prices,
     published_months,
+    removal_requests,
     reports,
     schedule,
     users,
@@ -76,11 +77,13 @@ from bx_sch_4_nbs.routers.schemas.prices import (
     ServicePriceResult,
     ServicePriceUpdate,
 )
+from bx_sch_4_nbs.routers.schemas.removal_requests import AdminRemovalRequestResult
 from bx_sch_4_nbs.routers.schemas.responses import (
     AddonPriceResponse,
     AdminAppointmentListResponse,
     AdminAppointmentResponse,
     AdminPaymentsResponse,
+    AdminRemovalRequestListResponse,
     AgendaMonthResponse,
     AvailabilityPreviewResponse,
     ClientListResponse,
@@ -561,21 +564,7 @@ def search_clients(
     search: Annotated[str, Query(min_length=2, max_length=255)],
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> ClientListResponse:
-    results = []
-    for user in admin.search_clients(session, search, limit):
-        if user.id is None:
-            raise RuntimeError("Client without id.")
-        results.append(
-            ClientResult(
-                id=user.id,
-                name=user.name,
-                last_name=user.last_name,
-                instagram=user.instagram,
-                email=email_or_none(user.email_encrypted),
-                phone=phone_or_none(user.phone_encrypted),
-                is_active=user.is_active,
-            )
-        )
+    results = [ClientResult.from_user(user) for user in admin.search_clients(session, search, limit)]
     return ClientListResponse(status="OK", detail=results)
 
 
@@ -628,7 +617,8 @@ def refuse_unconfirmed_overlap(
     "/appointments",
     description=(
         "Book an appointment for a client at any day and time (past included). "
-        "Send user_id for an existing client, or new_client to register a temporary one"
+        "Send user_id for an existing client, or new_client to register a temporary one. "
+        "Booking a removal closes the client's pending removal request"
     ),
     status_code=status.HTTP_201_CREATED,
     responses={
@@ -986,6 +976,30 @@ def set_day_slots(session: DatabaseSession, data: DaySlotsSet) -> DaySlotsRespon
     return DaySlotsResponse(status="OK", detail=after, warning=warning)
 
 
+@router.get("/removal-requests", description="Removal requests still without a day and time, the oldest first")
+def get_removal_requests(session: DatabaseSession) -> AdminRemovalRequestListResponse:
+    return AdminRemovalRequestListResponse(
+        status="OK",
+        detail=[
+            AdminRemovalRequestResult.from_row(request, user)
+            for request, user in removal_requests.list_pending_requests(session)
+        ],
+    )
+
+
+@router.post(
+    "/removal-requests/{request_id}/dismiss",
+    description="Take a request off the list without booking it (e.g. the client gave up). No email is sent",
+    responses={
+        status.HTTP_404_NOT_FOUND: {"description": "Request does not exist"},
+        status.HTTP_409_CONFLICT: {"description": "Already scheduled or dismissed"},
+    },
+)
+def dismiss_removal_request(session: DatabaseSession, request_id: int) -> MessageResponse:
+    removal_requests.dismiss_request(session, request_id, utc_now())
+    return MessageResponse(status="OK", detail="Removal request dismissed")
+
+
 @router.get("/expenses", description="The expenses of a month (Lisbon dates)")
 def get_expenses(
     session: DatabaseSession,
@@ -1000,7 +1014,7 @@ def get_expenses(
 
 @router.post("/expenses", description="Record an expense", status_code=status.HTTP_201_CREATED)
 def add_expense(session: DatabaseSession, data: ExpenseSet) -> ExpenseResponse:
-    entry = expenses.create_expense(session, data.day, data.description, data.category, data.amount)
+    entry = expenses.create_expense(session, data.day, data.description, data.category, data.amount, data.notes)
     return ExpenseResponse(status="OK", detail=ExpenseResult.model_validate(entry))
 
 
@@ -1010,7 +1024,9 @@ def add_expense(session: DatabaseSession, data: ExpenseSet) -> ExpenseResponse:
     responses={status.HTTP_404_NOT_FOUND: {"description": "Expense does not exist"}},
 )
 def change_expense(session: DatabaseSession, expense_id: int, data: ExpenseSet) -> ExpenseResponse:
-    entry = expenses.update_expense(session, expense_id, data.day, data.description, data.category, data.amount)
+    entry = expenses.update_expense(
+        session, expense_id, data.day, data.description, data.category, data.amount, data.notes
+    )
     return ExpenseResponse(status="OK", detail=ExpenseResult.model_validate(entry))
 
 
