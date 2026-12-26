@@ -9,6 +9,7 @@ from bx_sch_4_nbs.database.exceptions import (
     DuplicateResourceError,
     InvalidAttendanceTokenError,
     InvalidVerificationCodeError,
+    RemovalRequestNotPendingError,
     ResourceDoesNotExistError,
     ResourceInUseError,
     VerificationCodeCooldownError,
@@ -146,5 +147,9 @@ def setup_exception_handlers(app: FastAPI) -> None:
     )
     app.add_exception_handler(
         AppointmentChangeNotAllowedError,
+        handle_appointment_not_ready,
+    )
+    app.add_exception_handler(
+        RemovalRequestNotPendingError,
         handle_appointment_not_ready,
     )

@@ -27,6 +27,7 @@ from bx_sch_4_nbs.database.models import (
     Policy,
     PreApprovedInstagram,
     PublishedMonth,
+    RemovalRequest,
     User,
 )
 from bx_sch_4_nbs.database.queries.prices import calculate_price
@@ -290,6 +291,15 @@ def main() -> None:
             key = (month_index // 12, month_index % 12 + 1)
             if session.get(PublishedMonth, key) is None:
                 session.add(PublishedMonth(year=key[0], month=key[1]))
+
+        # Two removals asked on the site, waiting for a day and time.
+        for client, notes, days_ago in (
+            (clients[0], "Tenho gel nas duas mãos, prefiro de manhã (demo)", 2),
+            (clients[4], None, 0),
+        ):
+            if client.id is None:
+                raise RuntimeError("Client without id.")
+            session.add(RemovalRequest(user_id=client.id, notes=notes, created_at=now - timedelta(days=days_ago)))
 
         session.commit()
 

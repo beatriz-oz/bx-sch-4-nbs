@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validat
 from bx_sch_4_nbs.database.queries.schedule import ACTIVE_STATUSES, is_change_window_open, is_deposit_required
 from bx_sch_4_nbs.database.types import (
     STUDIO_ONLY_SERVICES,
+    STUDIO_SCHEDULED_SERVICES,
     AppointmentStatus,
     CancellationReason,
     NailArtLevel,
@@ -60,6 +61,15 @@ class ServiceDetails(BaseModel):
 
 class AppointmentDetails(ServiceDetails):
     scheduled_at: UtcDatetime
+
+    @model_validator(mode="after")
+    def refuse_studio_scheduled_services(self) -> Self:
+        """The price of a removal is public, but its day and time are agreed with the studio."""
+        if self.service in STUDIO_SCHEDULED_SERVICES:
+            raise ValueError(
+                "Send a removal request on the site, and a message to @nailsbyscooby on Instagram to agree the time."
+            )
+        return self
 
 
 class PossibleExtraResult(BaseModel):
@@ -119,7 +129,7 @@ class AppointmentResult(BaseModel):
         """Whether the client can still change it herself (the rule stays here, not in the frontend)."""
         return (
             self.status in ACTIVE_STATUSES
-            and self.service not in STUDIO_ONLY_SERVICES
+            and self.service not in STUDIO_SCHEDULED_SERVICES
             and is_change_window_open(to_utc(self.scheduled_at), utc_now())
         )
 

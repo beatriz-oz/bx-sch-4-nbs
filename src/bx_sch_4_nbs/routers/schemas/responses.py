@@ -3,7 +3,7 @@ from typing import Literal, TypeVar
 
 from pydantic import BaseModel
 
-from bx_sch_4_nbs.routers.schemas import admin, appointments, auth, prices, schedule
+from bx_sch_4_nbs.routers.schemas import admin, appointments, auth, prices, removal_requests, schedule
 
 T = TypeVar("T")
 
@@ -60,3 +60,6 @@ ClientProfileResponse = BaseResponse[admin.ClientProfile]
 DaySlotsResponse = BaseResponseWithWarning[list[time]]
 ExpenseResponse = BaseResponse[admin.ExpenseResult]
 ExpenseListResponse = BaseResponse[list[admin.ExpenseResult]]
+RemovalRequestResponse = BaseResponse[removal_requests.RemovalRequestResult]
+PendingRemovalRequestResponse = BaseResponse[removal_requests.RemovalRequestResult | None]
+AdminRemovalRequestListResponse = BaseResponse[list[removal_requests.AdminRemovalRequestResult]]
