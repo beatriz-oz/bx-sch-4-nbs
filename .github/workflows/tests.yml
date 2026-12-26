@@ -1,0 +1,83 @@
+# The same checks as the Jenkinsfile, run by GitHub on every pull request.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [develop, uat, main]
+  workflow_dispatch:
+
+# Only reads the code: nothing here can change the repository.
+permissions:
+  contents: read
+
+# A new commit cancels the checks of the previous one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Lint, migrations and pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      # A throwaway database, the same version as in Jenkins.
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci
+          MYSQL_DATABASE: nbs
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysql -h 127.0.0.1 -uroot -pci -e 'SELECT 1' nbs"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+
+    steps:
+      # Actions are pinned to a commit: a tag could be changed by someone else.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.5"
+
+      - name: Install
+        run: uv sync --frozen
+
+      - name: Lint and types
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run ty check
+
+      # New keys every time: no real secret is needed here.
+      - name: Configuration
+        run: |
+          cat > .env <<EOF
+          DATABASE_URL=mysql+pymysql://root:ci@127.0.0.1:3306/nbs
+          ENCRYPTION_KEY=$(uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')
+          HASH_PEPPER=$(uv run python -c 'import secrets; print(secrets.token_hex(32))')
+          JWT_SECRET_KEY=$(uv run python -c 'import secrets; print(secrets.token_hex(32))')
+          EOF
+
+      # Up, one step down and up again, then no difference between the models and the database.
+      - name: Migrations
+        run: |
+          uv run alembic upgrade head
+          uv run alembic downgrade -1
+          uv run alembic upgrade head
+          uv run alembic check
+
+      - name: Seeds
+        run: |
+          uv run python -m bx_sch_4_nbs.scripts.seed_ci
+          uv run python -m bx_sch_4_nbs.scripts.seed_demo
+
+      - name: Tests
+        run: uv run pytest
