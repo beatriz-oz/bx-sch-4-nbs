@@ -1,4 +1,5 @@
 # The same checks as the Jenkinsfile, run by GitHub on every pull request.
+# When main changes and they pass, the new version goes to the site.
 name: Tests
 
 on:
@@ -11,10 +12,10 @@ on:
 permissions:
   contents: read
 
-# A new commit cancels the checks of the previous one.
+# A new commit cancels the checks of the previous one, but never a deploy.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tests:
@@ -81,3 +82,29 @@ jobs:
 
       - name: Tests
         run: uv run pytest
+
+  # Only for what reached main, and only after the tests above passed.
+  deploy:
+    name: Deploy to production
+    needs: tests
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: production
+      url: https://nailsbyscooby.eu
+
+    steps:
+      # The server decides what this key can do: only run deploy/deploy.sh.
+      - name: Deploy
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          SERVER: ${{ vars.DEPLOY_SERVER }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -T -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 "$SERVER"
