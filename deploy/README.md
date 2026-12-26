@@ -57,13 +57,41 @@ docker compose exec api python -m bx_sch_4_nbs.scripts.create_admin
 The domain must point to the server **before** step 5 (an `A` record to the server's IP), or Caddy cannot get the certificate.
 Keep a copy of `.env` somewhere safe: without `ENCRYPTION_KEY` and `HASH_PEPPER` the stored data cannot be read.
 
-## Update to the latest version
+## Automatic deploy
+
+A merge to `main`, in either repository, puts the new version on the site: GitHub Actions runs the tests and,
+if they pass, starts [deploy.sh](deploy.sh) on the server. It always deploys the newest `main` of **both** repositories:
+
+1. waits for the tests of both to pass;
+2. builds the images, while the site stays as it is;
+3. copies the database (`backups/before-deploy-….sql.gz`) and checks the copy;
+4. starts the new version and checks that the site, the API and the database answer.
+
+| If this fails | Then |
+|---|---|
+| tests, build or copy | the site is not touched |
+| the new version does not answer | the previous version comes back by itself |
+| the same, but the database was already migrated | nothing is undone: a person decides |
+
+GitHub emails whoever made the merge when a deploy fails. The Actions logs are public, so they only show each step;
+the full log is on the server, in `~/nailsbyscooby/deploy-logs`.
+
+- **When a change needs both repositories, merge the back end first**: the site needs its new routes.
+- **Deploy again** without a new commit: *Actions → Tests → Run workflow*, on `main`.
+- **Undo a version:** *Revert* on its pull request, then merge that. Not for versions with a migration.
+
+**Set up** (once): the server only lets the GitHub key run the deploy, whatever command is sent with it.
 
 ```bash
-cd ~/nailsbyscooby/bx-sch-4-nbs && git pull
-cd ../bx-sch-4-nbs-front && git pull
-cd ../bx-sch-4-nbs/deploy && docker compose up -d --build
+# In ~/.ssh/authorized_keys on the server, in one line, followed by the public key:
+restrict,command="cd ~/nailsbyscooby/bx-sch-4-nbs && git fetch --quiet origin main && script=$(git show origin/main:deploy/deploy.sh) && bash -c \"$script\"" ssh-ed25519 …
 ```
+
+In both repositories on GitHub, an environment `production` that only `main` can use, with the secret `DEPLOY_SSH_KEY`
+(the private key) and the variables `DEPLOY_SERVER` (`user@address`) and `DEPLOY_KNOWN_HOSTS` (from `ssh-keyscan`, checked).
+To take the access away, delete that line on the server.
+
+**By hand**, on the server: `bash ~/nailsbyscooby/bx-sch-4-nbs/deploy/deploy.sh`
 
 ## Day to day
 
