@@ -79,11 +79,12 @@ services:
   backup:
     image: mysql:8.0
     restart: unless-stopped
-    entrypoint: ["sh", "/backup.sh"]
+    entrypoint: ["bash", "/backup.sh"]
     environment:
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       KEEP_DAYS: 14
+      RETRY_MINUTES: 5
     volumes:
       - ./backup.sh:/backup.sh:ro
       - ./backups:/backups
