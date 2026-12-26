@@ -165,6 +165,7 @@ class Appointment(SQLModel, table=True):
         default=False,
         description="The studio allowed it: the client can cancel even less than 48h before and get the deposit back",
         nullable=False,
+        sa_column_kwargs={"server_default": "0"},
     )
     attendance_confirmed_at: datetime | None = Field(default=None, nullable=True)
     reminder_sent_at: datetime | None = Field(default=None, nullable=True)

@@ -14,7 +14,7 @@ COPY --from=node:24-bookworm-slim /usr/local/lib/node_modules /usr/local/lib/nod
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
-# The Docker command line only: the pipelines start throwaway MySQL and Mailpit containers
+# The Docker command line only: the pipelines start throwaway MySQL containers
 # through the host's Docker (the socket mounted in compose.yaml), next to this one.
 COPY --from=docker:29-cli /usr/local/bin/docker /usr/local/bin/docker
 

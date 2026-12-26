@@ -1,5 +1,5 @@
 // Back end pipeline (run on demand from the local Jenkins: see jenkins/README.md).
-// Each build gets its own throwaway MySQL and Mailpit, removed at the end whatever happens.
+// Each build gets its own throwaway MySQL, removed at the end whatever happens.
 pipeline {
     agent any
 
@@ -18,7 +18,6 @@ pipeline {
     environment {
         // One name per build, so two builds never share a database.
         MYSQL = "nbs-ci-mysql-${BUILD_NUMBER}"
-        MAILPIT = "nbs-ci-mail-${BUILD_NUMBER}"
         // Caches in the Jenkins volume: the next build does not download everything again.
         UV_CACHE_DIR = "${JENKINS_HOME}/cache/uv"
         UV_PYTHON_INSTALL_DIR = "${JENKINS_HOME}/cache/uv-python"
@@ -35,20 +34,19 @@ pipeline {
         stage('Lint and types') {
             steps {
                 sh '''
-                    uv run ruff check src
-                    uv run ruff format --check src
-                    uv run ty check src
+                    uv run ruff check .
+                    uv run ruff format --check .
+                    uv run ty check
                 '''
             }
         }
 
-        stage('MySQL and Mailpit') {
+        stage('MySQL') {
             steps {
-                // The same versions as on the development machine.
+                // The same version as on the development machine.
                 sh '''
                     docker run -d --rm --name "$MYSQL" --network nbs-ci \
                         -e MYSQL_ROOT_PASSWORD=ci -e MYSQL_DATABASE=nbs mysql:8.0
-                    docker run -d --rm --name "$MAILPIT" --network nbs-ci axllent/mailpit
                     # Ready when it answers over TCP (during its first start it only listens on a socket).
                     for attempt in $(seq 1 60); do
                         if docker exec "$MYSQL" mysql -h 127.0.0.1 -uroot -pci -e 'SELECT 1' nbs >/dev/null 2>&1; then
@@ -71,8 +69,6 @@ DATABASE_URL=mysql+pymysql://root:ci@${MYSQL}:3306/nbs
 ENCRYPTION_KEY=$(uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')
 HASH_PEPPER=$(uv run python -c 'import secrets; print(secrets.token_hex(32))')
 JWT_SECRET_KEY=$(uv run python -c 'import secrets; print(secrets.token_hex(32))')
-SMTP_HOST=${MAILPIT}
-SMTP_PORT=1025
 EOF
                 '''
             }
@@ -90,8 +86,9 @@ EOF
             }
         }
 
-        stage('Test data') {
+        stage('Seeds') {
             steps {
+                // Only checks that both scripts work: the tests prepare their own data.
                 sh '''
                     uv run python -m bx_sch_4_nbs.scripts.seed_ci
                     uv run python -m bx_sch_4_nbs.scripts.seed_demo
@@ -101,7 +98,14 @@ EOF
 
         stage('Tests') {
             steps {
-                sh 'uv run --with httpx python -m bx_sch_4_nbs.scripts.run_try_scripts'
+                // They create their own database (nbs_test) in the same MySQL, and never send an email.
+                sh 'uv run pytest --junitxml=reports/pytest.xml'
+            }
+            post {
+                always {
+                    // The result of each test on the build's page, and the trend on the job's page.
+                    junit testResults: 'reports/pytest.xml', allowEmptyResults: true
+                }
             }
         }
 
@@ -117,8 +121,8 @@ EOF
     post {
         always {
             sh '''
-                docker rm -f "$MYSQL" "$MAILPIT" >/dev/null 2>&1 || true
-                rm -f .env
+                docker rm -f "$MYSQL" >/dev/null 2>&1 || true
+                rm -rf .env reports
             '''
         }
     }

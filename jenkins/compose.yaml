@@ -12,7 +12,7 @@ services:
     volumes:
       # Jobs, build history and caches survive restarts and rebuilds.
       - jenkins_home:/var/jenkins_home
-      # The host's Docker: the pipelines start their MySQL and Mailpit next to this container.
+      # The host's Docker: the pipelines start their MySQL next to this container.
       - /var/run/docker.sock:/var/run/docker.sock
     # The socket belongs to group 0 (root) inside Docker Desktop: joining it is enough to use it.
     group_add:

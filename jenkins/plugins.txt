@@ -3,6 +3,8 @@ workflow-aggregator
 pipeline-stage-view
 # Git checkout from GitHub
 git
+# The results of the tests (pytest) on the page of each build
+junit
 # Configuration as Code (casc.yaml) and the jobs it creates
 configuration-as-code
 job-dsl
