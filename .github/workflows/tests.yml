@@ -8,7 +8,7 @@ on:
     branches: [develop, uat, main]
   workflow_dispatch:
 
-# Only reads the code: nothing here can change the repository.
+# Only reads the code. The one exception is the job that creates the version tag.
 permissions:
   contents: read
 
@@ -108,3 +108,32 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           ssh -T -i ~/.ssh/deploy -o BatchMode=yes -o StrictHostKeyChecking=yes \
             -o ServerAliveInterval=30 "$SERVER"
+
+  # Every version that reaches the site gets the next number: 1.0.5, 1.0.6…
+  # For a bigger step, create that tag by hand (1.1.0): the next ones follow from it.
+  tag:
+    name: Tag the version
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Only this job can write to the repository, and it never runs code from it.
+    permissions:
+      contents: write
+
+    steps:
+      - name: Create the next tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/" \
+            --jq '.[] | "\(.ref | ltrimstr("refs/tags/")) \(.object.sha)"' |
+            grep -E '^[0-9]+\.[0-9]+\.[0-9]+ ' | sort -V)
+          # The same version deployed again keeps its number.
+          if current=$(grep " $GITHUB_SHA$" <<< "$tags"); then
+            echo "Already tagged: ${current%% *}"
+            exit 0
+          fi
+          latest=$(tail -n 1 <<< "$tags" | cut -d ' ' -f 1)
+          next="${latest%.*}.$((${latest##*.} + 1))"
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$next" -f "sha=$GITHUB_SHA" --silent
+          echo "$latest -> $next" | tee -a "$GITHUB_STEP_SUMMARY"
