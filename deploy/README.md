@@ -77,6 +77,8 @@ GitHub emails whoever made the merge when a deploy fails. The Actions logs are p
 the full log is on the server, in `~/nailsbyscooby/deploy-logs`.
 
 - **When a change needs both repositories, merge the back end first**: the site needs its new routes.
+- **Versions:** after each deploy that ends well, the repository that was merged gets the next tag (`1.0.5`, `1.0.6`…).
+  For a bigger step, create that tag by hand (`1.1.0`): the next ones follow from it.
 - **Deploy again** without a new commit: *Actions → Tests → Run workflow*, on `main`.
 - **Undo a version:** *Revert* on its pull request, then merge that. Not for versions with a migration.
 
