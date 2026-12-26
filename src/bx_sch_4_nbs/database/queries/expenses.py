@@ -26,22 +26,34 @@ def get_expense(session: Session, expense_id: int) -> Expense:
 
 
 def create_expense(
-    session: Session, day: date, description: str, category: ExpenseCategory, amount: Decimal
+    session: Session,
+    day: date,
+    description: str,
+    category: ExpenseCategory,
+    amount: Decimal,
+    notes: str | None = None,
 ) -> Expense:
-    expense = Expense(day=day, description=description, category=category, amount=amount)
+    expense = Expense(day=day, description=description, category=category, amount=amount, notes=notes)
     session.add(expense)
     session.flush()
     return expense
 
 
 def update_expense(
-    session: Session, expense_id: int, day: date, description: str, category: ExpenseCategory, amount: Decimal
+    session: Session,
+    expense_id: int,
+    day: date,
+    description: str,
+    category: ExpenseCategory,
+    amount: Decimal,
+    notes: str | None,
 ) -> Expense:
     expense = get_expense(session, expense_id)
     expense.day = day
     expense.description = description
     expense.category = category
     expense.amount = amount
+    expense.notes = notes
     session.add(expense)
     session.flush()
     return expense

@@ -12,6 +12,11 @@ def normalize_instagram(handle: str) -> str:
     return handle.strip().lstrip("@").lower()
 
 
+def blank_to_none(text: str | None) -> str | None:
+    """Optional text typed in a form: without the spaces around it, and None when nothing is left."""
+    return (text or "").strip() or None
+
+
 def utc_now() -> datetime:
     # Whole seconds only: MySQL DATETIME has no fractional seconds, so the value kept in Python
     # must match exactly what gets stored (MySQL would otherwise round the fraction).

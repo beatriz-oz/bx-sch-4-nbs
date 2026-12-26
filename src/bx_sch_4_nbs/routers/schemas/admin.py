@@ -20,6 +20,8 @@ from bx_sch_4_nbs.database.types import (
     Service,
     TradeItem,
 )
+from bx_sch_4_nbs.helpers.common import blank_to_none
+from bx_sch_4_nbs.helpers.security import email_or_none, phone_or_none
 from bx_sch_4_nbs.routers.schemas.types import InstagramHandle, PhoneNumber, StudioDatetime, UtcDatetime
 
 
@@ -308,6 +310,20 @@ class ClientResult(BaseModel):
     phone: str | None
     is_active: bool
 
+    @classmethod
+    def from_user(cls, user: User) -> ClientResult:
+        if user.id is None:
+            raise RuntimeError("Client without id.")
+        return ClientResult(
+            id=user.id,
+            name=user.name,
+            last_name=user.last_name,
+            instagram=user.instagram,
+            email=email_or_none(user.email_encrypted),
+            phone=phone_or_none(user.phone_encrypted),
+            is_active=user.is_active,
+        )
+
 
 class AdminPayments(BaseModel):
     pending_deposits: list[AdminAppointmentResult]
@@ -426,9 +442,11 @@ class ExpenseSet(BaseModel):
     description: str = Field(min_length=1, max_length=200)
     category: ExpenseCategory
     amount: Decimal = Field(gt=0, le=Decimal("99999999.99"), decimal_places=2)
+    notes: str | None = Field(default=None, max_length=1000)
 
     @model_validator(mode="after")
-    def strip_description(self) -> ExpenseSet:
+    def strip_texts(self) -> ExpenseSet:
+        self.notes = blank_to_none(self.notes)
         self.description = self.description.strip()
         if not self.description:
             raise ValueError("The description is empty.")
@@ -443,3 +461,4 @@ class ExpenseResult(BaseModel):
     description: str
     category: ExpenseCategory
     amount: Decimal
+    notes: str | None

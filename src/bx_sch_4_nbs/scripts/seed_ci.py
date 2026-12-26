@@ -1,5 +1,5 @@
 """
-The minimum an empty database needs before the tests: a super admin and a published policy.
+The minimum an empty database needs before the demo data (seed_demo): a super admin and a published policy.
 (The prices come with the migrations; the demo clients and appointments come from seed_demo.)
 
     uv run python -m bx_sch_4_nbs.scripts.seed_ci

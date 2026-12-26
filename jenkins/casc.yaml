@@ -22,7 +22,7 @@ unclassified:
 jobs:
   - script: |
       pipelineJob('bx-sch-4-nbs') {
-        description('Back end (FastAPI): lint, types, migrations and the try_* tests against a throwaway MySQL.')
+        description('Back end (FastAPI): lint, types, migrations and pytest against a throwaway MySQL.')
         parameters {
           stringParam('BRANCH', 'develop', 'Branch to check: develop, uat or main.')
           booleanParam('DEPLOY_BENCH', false, 'Publish to the bench after the checks (not available yet).')

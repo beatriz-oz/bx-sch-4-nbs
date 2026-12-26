@@ -14,7 +14,7 @@ from bx_sch_4_nbs.database.exceptions import (
     ResourceInUseError,
 )
 from bx_sch_4_nbs.database.models import Appointment, PreApprovedInstagram, User
-from bx_sch_4_nbs.database.queries import approved_list, changes, prices, schedule, users
+from bx_sch_4_nbs.database.queries import approved_list, changes, prices, removal_requests, schedule, users
 from bx_sch_4_nbs.database.types import (
     STUDIO_ONLY_SERVICES,
     AppointmentStatus,
@@ -240,6 +240,7 @@ def book_appointment_by_studio(
         session.add(appointment)
         session.flush()
 
+    removal_requests.fulfil_pending_request(session, appointment, now)
     return appointment
 
 
