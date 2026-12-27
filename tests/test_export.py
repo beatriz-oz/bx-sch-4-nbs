@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from openpyxl import load_workbook
 from openpyxl.worksheet.worksheet import Worksheet
+from sqlmodel import Session
 
 from bx_sch_4_nbs.config import settings
 from bx_sch_4_nbs.database.models import Appointment, User
@@ -117,6 +118,16 @@ def test_received_is_the_final_prices_plus_the_kept_deposits(
     assert in_file == Decimal("92.50") + 2 * settings.deposit_amount
     assert in_file == sum(received(appointment, settings.deposit_amount) for appointment in history)
     assert str(total_of(sheet)["Recebido"]).startswith("=SUM(")
+
+
+def test_the_extra_charms_have_a_column(
+    client: TestClient, session: Session, admin_auth: Headers, period: Period, history: list[Appointment]
+) -> None:
+    history[0].extra_charms = 4
+    session.add(history[0])
+    session.commit()
+    rows = rows_of(first_sheet(export(client, admin_auth, period)))
+    assert [row["Charms extra"] for row in rows] == [4, None, None, None, None, None]
 
 
 def test_in_english(client: TestClient, admin_auth: Headers, period: Period) -> None:

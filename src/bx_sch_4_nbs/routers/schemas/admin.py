@@ -12,6 +12,7 @@ from bx_sch_4_nbs.database.queries.schedule import (
     is_refund_due,
 )
 from bx_sch_4_nbs.database.types import (
+    NAIL_DETAIL_SERVICES,
     AppointmentStatus,
     CancellationReason,
     ExpenseCategory,
@@ -88,6 +89,7 @@ class AdminAppointmentResult(BaseModel):
     nail_art_level: NailArtLevel | None
     trade_item: TradeItem | None
     broken_nails: int
+    extra_charms: int
     has_other_professional_nails: bool
     estimated_price: Decimal
     final_price: Decimal | None
@@ -137,6 +139,7 @@ class AdminAppointmentResult(BaseModel):
             nail_art_level=appointment.nail_art_level,
             trade_item=appointment.trade_item,
             broken_nails=appointment.broken_nails,
+            extra_charms=appointment.extra_charms,
             has_other_professional_nails=appointment.has_other_professional_nails,
             estimated_price=appointment.estimated_price,
             final_price=appointment.final_price,
@@ -172,10 +175,16 @@ class AppointmentCompletion(BaseModel):
     # A first-time client the studio wants back: she may then create a password.
     approve_client: bool = False
     notes: str | None = Field(default=None, max_length=2000)
+    # What was really done; empty fields keep what was booked.
+    nail_art_level: NailArtLevel | None = None
+    broken_nails: int | None = Field(default=None, ge=0, le=10)
+    extra_charms: int = Field(default=0, ge=0, le=50)
+    has_other_professional_nails: bool | None = None
 
 
 class FinalPriceDetails(BaseModel):
     # Empty fields keep what was chosen when booking.
+    service: Service | None = None
     nail_size: NailSize | None = None
     nail_art_level: NailArtLevel | None = None
     broken_nails: int | None = Field(default=None, ge=0, le=10)
@@ -254,6 +263,7 @@ class CompletedAppointmentDetails(BaseModel):
     nail_size: NailSize | None = None
     nail_art_level: NailArtLevel | None = None
     broken_nails: int = Field(default=0, ge=0, le=10)
+    extra_charms: int = Field(default=0, ge=0, le=50)
     has_other_professional_nails: bool = False
     trade_item: TradeItem | None = None
     notes: str | None = Field(default=None, max_length=1000)
@@ -263,7 +273,9 @@ class CompletedAppointmentDetails(BaseModel):
 
     @model_validator(mode="after")
     def validate_details(self) -> Self:
-        # The same rules as booking, except that every service has a duration here.
+        # The same rules as booking, except that every service has a duration here and charms may be recorded.
+        if self.extra_charms and self.service not in NAIL_DETAIL_SERVICES:
+            raise ValueError(f"{self.service.value} does not take extra charms.")
         if self.service == Service.TRADING:
             if self.trade_item is None:
                 raise ValueError("Choose what is traded: nails or press-ons.")

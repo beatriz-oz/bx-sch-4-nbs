@@ -142,6 +142,12 @@ class Appointment(SQLModel, table=True):
     nail_size: NailSize | None = Field(default=None, nullable=True)
     nail_art_level: NailArtLevel | None = Field(default=None, nullable=True)
     broken_nails: int = Field(default=0, nullable=False)
+    extra_charms: int = Field(
+        default=0,
+        description="Only known when completed: the client does not choose them when booking",
+        nullable=False,
+        sa_column_kwargs={"server_default": "0"},
+    )
     has_other_professional_nails: bool = Field(default=False, nullable=False)
     estimated_price: Decimal = Field(sa_column=Column(Numeric(10, 2), nullable=False))
     final_price: Decimal | None = Field(default=None, sa_column=Column(Numeric(10, 2), nullable=True))

@@ -16,6 +16,7 @@ from bx_sch_4_nbs.database.exceptions import (
 from bx_sch_4_nbs.database.models import Appointment, PreApprovedInstagram, User
 from bx_sch_4_nbs.database.queries import approved_list, changes, prices, removal_requests, schedule, users
 from bx_sch_4_nbs.database.types import (
+    NAIL_DETAIL_SERVICES,
     STUDIO_ONLY_SERVICES,
     AppointmentStatus,
     CancellationReason,
@@ -119,10 +120,28 @@ def complete_appointment(
     completion_notes: str | None,
     now: datetime,
     approve_client: bool = False,
+    *,
+    nail_art_level: NailArtLevel | None = None,
+    broken_nails: int | None = None,
+    extra_charms: int = 0,
+    has_other_professional_nails: bool | None = None,
 ) -> tuple[Appointment, User]:
+    """What was really done is saved with the price. Details left out (None) stay as they were booked."""
     appointment, user = _get_appointment_to_finish(session, appointment_id, now)
     if appointment.service == Service.TRADING and final_price != 0:
         raise AppointmentChangeNotAllowedError("A trade has no price: complete it with 0.")
+    if appointment.service not in NAIL_DETAIL_SERVICES and (nail_art_level or broken_nails or extra_charms):
+        raise AppointmentChangeNotAllowedError(
+            f"{appointment.service.value} does not take nail art level, broken nails or extra charms."
+        )
+
+    if nail_art_level is not None:
+        appointment.nail_art_level = nail_art_level
+    if broken_nails is not None:
+        appointment.broken_nails = broken_nails
+    if has_other_professional_nails is not None:
+        appointment.has_other_professional_nails = has_other_professional_nails
+    appointment.extra_charms = extra_charms
 
     if approve_client and user.approved_at is None:
         user.approved_at = now
@@ -154,6 +173,7 @@ def estimate_final_price(
     session: Session,
     appointment_id: int,
     *,
+    service: Service | None,
     nail_size: NailSize | None,
     nail_art_level: NailArtLevel | None,
     broken_nails: int | None,
@@ -165,21 +185,27 @@ def estimate_final_price(
     if not appointment:
         raise ResourceDoesNotExistError("The appointment does not exist")
 
-    if appointment.service in STUDIO_ONLY_SERVICES:
-        return appointment.service, appointment.estimated_price
-
     # What was not changed in the form keeps the value chosen when booking.
+    service = service or appointment.service
+    nail_size = nail_size or appointment.nail_size
+    nail_art_level = nail_art_level or appointment.nail_art_level
+
+    if service in STUDIO_ONLY_SERVICES:
+        return service, appointment.estimated_price
+    if service in NAIL_DETAIL_SERVICES and (nail_size is None or nail_art_level is None):
+        raise AppointmentChangeNotAllowedError("Choose the nail size and the nail art level to calculate the price.")
+
     price = prices.calculate_price(
         session,
-        service=appointment.service,
-        nail_size=nail_size or appointment.nail_size,
-        nail_art_level=nail_art_level or appointment.nail_art_level,
+        service=service,
+        nail_size=nail_size,
+        nail_art_level=nail_art_level,
         broken_nails=appointment.broken_nails if broken_nails is None else broken_nails,
         extra_charms=extra_charms,
         complete_removal=complete_removal,
     )
 
-    return appointment.service, price
+    return service, price
 
 
 def get_client(session: Session, user_id: int) -> User:
@@ -292,6 +318,7 @@ def edit_completed_appointment(
     nail_size: NailSize | None,
     nail_art_level: NailArtLevel | None,
     broken_nails: int,
+    extra_charms: int,
     has_other_professional_nails: bool,
     trade_item: TradeItem | None,
     notes: str | None,
@@ -319,6 +346,7 @@ def edit_completed_appointment(
     appointment.nail_size = nail_size
     appointment.nail_art_level = nail_art_level
     appointment.broken_nails = broken_nails
+    appointment.extra_charms = extra_charms
     appointment.has_other_professional_nails = has_other_professional_nails
     appointment.trade_item = trade_item
     appointment.notes = notes
