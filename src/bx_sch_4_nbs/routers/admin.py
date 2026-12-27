@@ -516,6 +516,7 @@ def estimate_final_price(
     service, price = admin.estimate_final_price(
         session,
         appointment_id,
+        service=data.service,
         nail_size=data.nail_size,
         nail_art_level=data.nail_art_level,
         broken_nails=data.broken_nails,
@@ -527,7 +528,7 @@ def estimate_final_price(
 
 @router.post(
     "/appointments/{appointment_id}/complete",
-    description="Marks a past appointment as completed, with the price actually charged",
+    description="Marks a past appointment as completed, with what was really done and the price charged",
     responses={
         status.HTTP_404_NOT_FOUND: {"description": "Appointment does not exist"},
         status.HTTP_409_CONFLICT: {"description": "Appointment is no longer active or has not started yet"},
@@ -539,7 +540,17 @@ def complete_appointment(
     now = utc_now()
     notes = (data.notes or "").strip() or None
     appointment, user = admin.complete_appointment(
-        session, appointment_id, data.final_price, data.duration_minutes, notes, now, approve_client=data.approve_client
+        session,
+        appointment_id,
+        data.final_price,
+        data.duration_minutes,
+        notes,
+        now,
+        approve_client=data.approve_client,
+        nail_art_level=data.nail_art_level,
+        broken_nails=data.broken_nails,
+        extra_charms=data.extra_charms,
+        has_other_professional_nails=data.has_other_professional_nails,
     )
     return AdminAppointmentResponse(status="OK", detail=AdminAppointmentResult.from_row(appointment, user, now))
 

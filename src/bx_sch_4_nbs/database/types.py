@@ -22,6 +22,10 @@ class TradeItem(str, Enum):
     PRESS_ONS = "Press-ons"
 
 
+# Priced by nail size, nail art level, broken nails and extra charms. The others take none of these
+# (a trade may record size and nail art, only for the history).
+NAIL_DETAIL_SERVICES = (Service.APPLICATION, Service.MAINTENANCE)
+
 # Booked only by the studio, at the price she sets: no price table and no deposit.
 # A trade (TRADING) is one of them, at no price at all.
 STUDIO_ONLY_SERVICES = (Service.OTHER, Service.PRESS_ON, Service.TRADING)

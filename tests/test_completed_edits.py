@@ -67,6 +67,19 @@ def test_everything_can_be_corrected(
     assert {key: detail[key] for key in expected} == expected
 
 
+def test_the_charms_can_be_corrected(
+    client: TestClient, done: Appointment, past: datetime, admin_auth: Headers
+) -> None:
+    assert detail_of(correct(client, done.id, admin_auth, past, extra_charms=4))["extra_charms"] == 4
+    # Sent again without them: there were none.
+    assert detail_of(correct(client, done.id, admin_auth, past))["extra_charms"] == 0
+
+
+def test_a_removal_takes_no_charms(client: TestClient, done: Appointment, past: datetime, admin_auth: Headers) -> None:
+    removal = {"service": "Removal", "nail_size": None, "nail_art_level": None, "extra_charms": 2}
+    assert correct(client, done.id, admin_auth, past, **removal).status_code == 422
+
+
 def test_moving_it_moves_its_booked_time(
     client: TestClient, session: Session, done: Appointment, past: datetime, admin_auth: Headers
 ) -> None:

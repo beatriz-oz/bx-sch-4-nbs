@@ -108,6 +108,22 @@ def test_estimate_of_a_removal_ignores_the_charms(
     assert Decimal(str(detail["price"])) == prices.service(Service.REMOVAL)
 
 
+def test_estimate_of_another_service(
+    client: TestClient, removal: Appointment, admin_auth: Headers, prices: Prices
+) -> None:
+    """Booked as a removal, but it was a maintenance: it needs the size and the nail art."""
+    url = f"{URL}/{removal.id}/estimate"
+    changes = {"service": "Maintenance", "nail_size": "L", "nail_art_level": "Level 2", "extra_charms": 2}
+    detail = detail_of(client.post(url, json=changes, headers=admin_auth))
+    expected = (
+        prices.service(Service.MAINTENANCE, NailSize.LARGE)
+        + prices.art(NailArtLevel.LEVEL_2)
+        + prices.addon(Addon.EXTRA_CHARM) * 2
+    )
+    assert Decimal(str(detail["price"])) == expected
+    assert client.post(url, json={"service": "Maintenance"}, headers=admin_auth).status_code == 409
+
+
 def test_estimate_errors(client: TestClient, confirmed: Appointment, admin_auth: Headers) -> None:
     assert client.post(f"{URL}/999999/estimate", json={}, headers=admin_auth).status_code == 404
     negative = {"extra_charms": -1}
@@ -148,6 +164,35 @@ def test_complete_a_confirmed_appointment(client: TestClient, confirmed: Appoint
     assert detail["status"] == "Completed"
     assert Decimal(str(detail["final_price"])) == Decimal("55.50")
     assert complete(client, confirmed, admin_auth, final_price="55.50").status_code == 409
+
+
+def test_completing_saves_what_was_really_done(
+    client: TestClient, session: Session, confirmed: Appointment, admin_auth: Headers
+) -> None:
+    done = {
+        "nail_art_level": "Level 3",
+        "broken_nails": 0,
+        "extra_charms": 4,
+        "has_other_professional_nails": True,
+    }
+    detail = detail_of(complete(client, confirmed, admin_auth, final_price="57", **done))
+    assert {key: detail[key] for key in done} == done
+    session.refresh(confirmed)
+    assert confirmed.extra_charms == 4
+    assert confirmed.nail_art_level == NailArtLevel.LEVEL_3
+
+
+def test_completing_without_details_keeps_the_ones_booked(
+    client: TestClient, confirmed: Appointment, admin_auth: Headers
+) -> None:
+    detail = detail_of(complete(client, confirmed, admin_auth, final_price="55.50"))
+    assert detail["nail_art_level"] == "Level 1"
+    assert detail["broken_nails"] == 1
+    assert detail["extra_charms"] == 0
+
+
+def test_a_removal_takes_no_charms(client: TestClient, removal: Appointment, admin_auth: Headers) -> None:
+    assert complete(client, removal, admin_auth, final_price="10", extra_charms=2).status_code == 409
 
 
 def test_complete_without_a_deposit_and_for_free(client: TestClient, removal: Appointment, admin_auth: Headers) -> None:
